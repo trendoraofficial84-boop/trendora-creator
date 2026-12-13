@@ -24,18 +24,6 @@ from services.ai_service import (
 )
 from services.automation_pipeline import compute_analytics_summary, run_full_automation_cycle
 from services.compliance import is_valid_http_url
-from services.meta_service import (
-    authorize_facebook_with_user_token,
-    build_facebook_oauth_url,
-    build_instagram_oauth_url,
-    complete_facebook_oauth,
-    complete_instagram_oauth,
-    connect_sandbox_account,
-    disconnect_social_account,
-    list_social_accounts,
-    register_facebook_page_target,
-    verify_social_account,
-)
 from services.product_service import (
     import_authorized_products,
     list_products_enriched,
@@ -84,7 +72,6 @@ def login_page():
         csrf_token=ensure_csrf_token(),
         needs_setup=(user_count == 0),
         error_message=err,
-        allow_signup=False,
     )
 
 
@@ -144,8 +131,6 @@ def auth_session():
 def auth_register():
     with get_db() as con:
         user_count = con.execute("SELECT COUNT(*) FROM users").fetchone()[0]
-    if user_count > 0 and not g.current_user:
-        return jsonify(error="An admin account already exists. Please sign in."), 403
     data = request.get_json(force=True)
     try:
         user = create_user(
@@ -378,13 +363,11 @@ def activity():
 def automation_overview():
     settings = get_automation_settings()
     analytics = compute_analytics_summary()
-    accounts = list_social_accounts()
     today_posts = list_scheduled_posts(date_filter=analytics["today_date_ist"])
     return jsonify(
         settings=settings,
         worker=worker_status(),
         readiness=integration_readiness(),
-        social_accounts=accounts,
         analytics=analytics,
         today_posts=today_posts,
     )
@@ -395,23 +378,6 @@ def automation_overview():
 @csrf_required
 def automation_update_settings():
     data = request.get_json(force=True)
-    # Guard live mode: require connected live IG/FB OAuth accounts before turning off test_mode
-    if data.get("test_mode") is False:
-        accounts = list_social_accounts()
-        has_live = any(
-            a["connection_status"] == "connected" and not a["test_mode_only"]
-            for a in accounts
-        )
-        if not has_live:
-            return (
-                jsonify(
-                    error=(
-                        "Cannot disable Test Mode until at least one live Instagram or Facebook "
-                        "account is authorized via Meta OAuth."
-                    )
-                ),
-                400,
-            )
     try:
         updated = update_automation_settings(data, user_id=g.current_user["id"])
     except ValueError as exc:
@@ -617,155 +583,6 @@ def api_retry_automation_post(sid):
         confirm_uncertain=bool(data.get("confirm_uncertain", False)),
     )
     return jsonify(result=res, message="Safe retry executed for pending/failed platforms.")
-
-
-# ---------------------------------------------------------------------------
-# Social Connections (Meta Graph API v27.0 OAuth + Test Mode Sandbox)
-# ---------------------------------------------------------------------------
-
-
-@app.get("/api/social/accounts")
-@login_required
-def api_social_accounts():
-    return jsonify(accounts=list_social_accounts(), readiness=integration_readiness())
-
-
-@app.post("/api/social/facebook/target")
-@login_required
-@csrf_required
-def api_facebook_target():
-    data = request.get_json(force=True)
-    try:
-        acct = register_facebook_page_target(
-            page_url_or_id=data.get("page_url", ""),
-            page_name=data.get("page_name", ""),
-            user_id=g.current_user["id"],
-        )
-    except ValueError as exc:
-        return jsonify(error=str(exc)), 400
-    return jsonify(
-        account=acct,
-        message=f"Facebook Page {acct['page_id']} linked. Complete Facebook OAuth to authorize live posting.",
-    )
-
-
-@app.post("/api/social/facebook/authorize-token")
-@login_required
-@csrf_required
-def api_facebook_authorize_token():
-    data = request.get_json(force=True)
-    try:
-        saved = authorize_facebook_with_user_token(
-            data.get("user_access_token", ""),
-            user_id=g.current_user["id"],
-        )
-    except ValueError as exc:
-        return jsonify(error=str(exc)), 400
-    return jsonify(accounts=saved, message=f"Authorized {len(saved)} Meta account(s) for live publishing.")
-
-
-@app.post("/api/social/sandbox")
-@login_required
-@csrf_required
-def api_social_sandbox():
-    settings = get_automation_settings()
-    if not settings["test_mode"]:
-        return jsonify(error="Sandbox connections can only be created while Test Mode is enabled."), 400
-    data = request.get_json(force=True)
-    try:
-        acct = connect_sandbox_account(
-            platform=(data.get("platform") or "").strip().lower(),
-            account_name=data.get("account_name", ""),
-            username=data.get("username", ""),
-            user_id=g.current_user["id"],
-        )
-    except ValueError as exc:
-        return jsonify(error=str(exc)), 400
-    return jsonify(account=acct, message="Test-mode sandbox account connected.")
-
-
-@app.post("/api/social/accounts/<int:aid>/verify")
-@login_required
-@csrf_required
-def api_social_verify(aid):
-    try:
-        res = verify_social_account(aid)
-    except ValueError as exc:
-        return jsonify(error=str(exc)), 404
-    return jsonify(res)
-
-
-@app.post("/api/social/accounts/<int:aid>/disconnect")
-@login_required
-@csrf_required
-def api_social_disconnect(aid):
-    if not disconnect_social_account(aid):
-        return jsonify(error="Social account not found."), 404
-    return jsonify(message="Social account disconnected.")
-
-
-@app.get("/api/social/facebook/connect")
-def api_facebook_connect():
-    if not g.current_user:
-        return redirect("/login?error=Please+sign+in+before+connecting+Facebook")
-    state = secrets.token_urlsafe(24)
-    session["fb_oauth_state"] = state
-    try:
-        url = build_facebook_oauth_url(state)
-    except ValueError as exc:
-        return redirect(f"/?oauth_error={str(exc)}#automation-social")
-    return redirect(url)
-
-
-@app.get("/api/social/facebook/callback")
-def api_facebook_callback():
-    if not g.current_user:
-        return redirect("/login?error=Session+expired.+Sign+in+and+retry+Facebook+OAuth")
-    state = request.args.get("state", "")
-    expected = session.pop("fb_oauth_state", "")
-    if not state or not expected or not secrets.compare_digest(state, expected):
-        return redirect("/?oauth_error=Invalid+Facebook+OAuth+state#automation-social")
-    code = request.args.get("code", "")
-    if not code:
-        err = request.args.get("error_description", "Facebook authorization cancelled")
-        return redirect(f"/?oauth_error={err}#automation-social")
-    try:
-        complete_facebook_oauth(code, user_id=g.current_user["id"])
-        return redirect("/?oauth_success=Facebook+Page+connected#automation-social")
-    except ValueError as exc:
-        return redirect(f"/?oauth_error={str(exc)}#automation-social")
-
-
-@app.get("/api/social/instagram/connect")
-def api_instagram_connect():
-    if not g.current_user:
-        return redirect("/login?error=Please+sign+in+before+connecting+Instagram")
-    state = secrets.token_urlsafe(24)
-    session["ig_oauth_state"] = state
-    try:
-        url = build_instagram_oauth_url(state)
-    except ValueError as exc:
-        return redirect(f"/?oauth_error={str(exc)}#automation-social")
-    return redirect(url)
-
-
-@app.get("/api/social/instagram/callback")
-def api_instagram_callback():
-    if not g.current_user:
-        return redirect("/login?error=Session+expired.+Sign+in+and+retry+Instagram+OAuth")
-    state = request.args.get("state", "")
-    expected = session.pop("ig_oauth_state", "")
-    if not state or not expected or not secrets.compare_digest(state, expected):
-        return redirect("/?oauth_error=Invalid+Instagram+OAuth+state#automation-social")
-    code = request.args.get("code", "")
-    if not code:
-        err = request.args.get("error_description", "Instagram authorization cancelled")
-        return redirect(f"/?oauth_error={err}#automation-social")
-    try:
-        complete_instagram_oauth(code, user_id=g.current_user["id"])
-        return redirect("/?oauth_success=Instagram+Professional+connected#automation-social")
-    except ValueError as exc:
-        return redirect(f"/?oauth_error={str(exc)}#automation-social")
 
 
 # ---------------------------------------------------------------------------

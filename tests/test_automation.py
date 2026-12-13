@@ -57,7 +57,7 @@ class TrendoraAutomationTestCase(unittest.TestCase):
         r_no_csrf = self.client.post("/api/auth/register", json={"username": "admin1", "email": "a@b.com", "password": "Password123!"})
         self.assertEqual(r_no_csrf.status_code, 403)
 
-        # Register first admin user
+        # Register first admin user (Sign Up)
         csrf = self._get_csrf()
         r_reg = self.client.post(
             "/api/auth/register",
@@ -67,8 +67,19 @@ class TrendoraAutomationTestCase(unittest.TestCase):
         self.assertEqual(r_reg.status_code, 200)
         self.csrf = r_reg.get_json()["csrf_token"]
 
-        # Logout & Login
+        # Logout & Sign Up a second creator user (two-option Login & Sign Up)
         self.client.post("/api/auth/logout", headers=self._headers(self.csrf))
+        csrf_signup2 = self._get_csrf()
+        r_reg2 = self.client.post(
+            "/api/auth/register",
+            headers=self._headers(csrf_signup2),
+            json={"username": "creator2", "email": "creator2@trendora.local", "password": "Password123!"},
+        )
+        self.assertEqual(r_reg2.status_code, 200)
+        self.assertEqual(r_reg2.get_json()["user"]["role"], "creator")
+
+        # Logout & Login as first user
+        self.client.post("/api/auth/logout", headers=self._headers(r_reg2.get_json()["csrf_token"]))
         csrf2 = self._get_csrf()
         r_login = self.client.post(
             "/api/auth/login",
@@ -106,24 +117,10 @@ class TrendoraAutomationTestCase(unittest.TestCase):
             )
             csrf = r_login.get_json()["csrf_token"]
 
-        # 1. Connect sandbox Instagram & Facebook, and link target Facebook Page URL
-        r_fb_target = self.client.post(
-            "/api/social/facebook/target",
-            headers=self._headers(csrf),
-            json={"page_url": "https://www.facebook.com/profile.php?id=61597514340526", "page_name": "Trendora Official"},
-        )
-        self.assertEqual(r_fb_target.status_code, 200)
-        self.assertEqual(r_fb_target.get_json()["account"]["page_id"], "61597514340526")
-        self.assertEqual(r_fb_target.get_json()["account"]["connection_status"], "pending_oauth")
-
-        r_ig = self.client.post("/api/social/sandbox", headers=self._headers(csrf), json={"platform": "instagram", "account_name": "Trendora IG"})
-        self.assertEqual(r_ig.status_code, 200)
-        r_fb = self.client.post("/api/social/sandbox", headers=self._headers(csrf), json={"platform": "facebook", "account_name": "Trendora FB"})
-        self.assertEqual(r_fb.status_code, 200)
-
-        # 2. Cannot disable Test Mode without live OAuth accounts
-        r_live_block = self.client.post("/api/automation/settings", headers=self._headers(csrf), json={"test_mode": False})
-        self.assertEqual(r_live_block.status_code, 400)
+        # 1. Verify /api/automation/overview works cleanly without social connect routes
+        r_ov = self.client.get("/api/automation/overview")
+        self.assertEqual(r_ov.status_code, 200)
+        self.assertIn("settings", r_ov.get_json())
 
         # 3. Import authorized product feed (1 valid, 1 non-compliant)
         r_imp = self.client.post(

@@ -80,20 +80,17 @@ function renderAuthUI() {
     $("#authGate").classList.remove("hidden");
     $("#appWorkspace").classList.add("hidden");
     $("#userBadge").classList.add("hidden");
-    if (authState.needs_setup) authMode = "register";
     const isReg = authMode === "register";
     $("#authHeading").textContent = isReg
-      ? "Create Creator Admin Account"
-      : "Sign in to Trendora";
-    $("#authSubtitle").textContent = authState.needs_setup
-      ? "First-time setup: create your local Creator Admin account to enable Automation Center controls."
-      : "Sign in to manage products, OAuth tokens, AI content, and scheduled publishing.";
+      ? "Create Creator Account"
+      : "Login to Trendora";
+    $("#authSubtitle").textContent = "Choose Login to access an existing account or Sign Up to create a new creator account.";
     $("#authEmailLabel").classList.toggle("hidden", !isReg);
     $("#authEmailLabel input").required = isReg;
     $("#authUserLabel").firstChild.textContent = isReg ? "Username" : "Username or Email";
-    $("#authSubmitBtn").textContent = isReg ? "Create Account & Enter" : "Sign In";
-    $("#authSwitchBtn").classList.toggle("hidden", authState.needs_setup);
-    $("#authSwitchBtn").textContent = isReg ? "Already have an account?" : "Register new user";
+    $("#authSubmitBtn").textContent = isReg ? "Sign Up & Enter" : "Login";
+    $("#authSwitchBtn").classList.remove("hidden");
+    $("#authSwitchBtn").textContent = isReg ? "Switch to Login" : "Switch to Sign Up";
   }
 }
 
@@ -153,12 +150,6 @@ function renderReadinessHints(r = {}) {
   $("#aiReadinessBadge").textContent = r.gemini?.configured
     ? `Gemini AI (${r.gemini.model})`
     : "Local Compliance Template (Set GEMINI_API_KEY for live Gemini)";
-  $("#igReadinessNote").innerHTML = r.instagram?.configured
-    ? `Instagram OAuth configured (API ${esc(r.instagram.api_version)}). Redirect URI: <code>${esc(r.instagram.redirect_uri)}</code>`
-    : `Missing env vars for live Instagram OAuth: <code>${esc((r.instagram?.required_env || []).join(", "))}</code>. Use Test Sandbox below for testing.`;
-  $("#fbReadinessNote").innerHTML = r.facebook?.configured
-    ? `Facebook OAuth configured (API ${esc(r.facebook.api_version)}). Redirect URI: <code>${esc(r.facebook.redirect_uri)}</code>`
-    : `Missing env vars for live Facebook OAuth: <code>${esc((r.facebook?.required_env || []).join(", "))}</code>. Use Test Sandbox below for testing.`;
 }
 
 async function loadAutomationOverview() {
@@ -166,8 +157,6 @@ async function loadAutomationOverview() {
   overviewCache = data;
   const s = data.settings;
   const an = data.analytics;
-  const igAcct = data.social_accounts.find((a) => a.platform === "instagram" && a.connection_status === "connected");
-  const fbAcct = data.social_accounts.find((a) => a.platform === "facebook" && a.connection_status === "connected");
 
   const enabled = Boolean(s.is_enabled);
   const testMode = Boolean(s.test_mode);
@@ -180,15 +169,11 @@ async function loadAutomationOverview() {
   $("#workerStatusBadge").className = `status ${data.worker.running ? "ok" : "warn"}`;
 
   $("#kpiAutoStatus").textContent = enabled ? "ON" : "OFF";
-  $("#kpiModeLabel").textContent = testMode ? "Test Mode (No live Meta calls)" : "Live Mode (Meta v27.0)";
+  $("#kpiModeLabel").textContent = testMode ? "Test Mode (No live posts)" : "Live Mode";
   $("#kpiTodayScheduled").textContent = `${an.today_scheduled} / ${s.daily_target}`;
   $("#kpiTodayDate").textContent = `IST Date: ${an.today_date_ist}`;
   $("#kpiPublished").textContent = an.overall.published;
   $("#kpiFailedPending").textContent = `${an.overall.failed} / ${an.overall.pending}`;
-  $("#kpiIgConn").textContent = igAcct ? (igAcct.test_mode_only ? "Sandbox" : "Connected") : "Disconnected";
-  $("#kpiIgStats").textContent = `${an.instagram.published} pub · ${an.instagram.failed} fail`;
-  $("#kpiFbConn").textContent = fbAcct ? (fbAcct.test_mode_only ? "Sandbox" : "Connected") : "Disconnected";
-  $("#kpiFbStats").textContent = `${an.facebook.published} pub · ${an.facebook.failed} fail`;
 
   const slots = s.slot_times || ["09:00", "12:00", "15:00", "18:00", "21:00"];
   const byTime = {};
@@ -596,98 +581,6 @@ $("#calendarFilterDate").addEventListener("change", async (e) => {
 });
 
 // ---------------------------------------------------------------------------
-// Social Media Connections
-// ---------------------------------------------------------------------------
-
-async function loadSocialAccounts() {
-  const data = await api("/api/social/accounts");
-  if (data.readiness) renderReadinessHints(data.readiness);
-  const rows = data.accounts || [];
-  $("#socialAccountsList").innerHTML = rows.length
-    ? rows
-        .map((a) => `<div class="item">
-          <div>
-            <h3>${esc(a.platform.toUpperCase())} · ${esc(a.account_name)}</h3>
-            <p>ID: ${esc(a.account_id)}${a.username ? ` · ${esc(a.username)}` : ""} · Scopes: ${esc(a.scopes || "—")} · Expires: ${esc(a.token_expires_at || (a.test_mode_only ? "Sandbox" : "Pending OAuth"))}</p>
-            ${a.last_error ? `<p style="color:${a.connection_status === "pending_oauth" ? "var(--warn-ink)" : "var(--err-ink)"}">${esc(a.last_error)}</p>` : ""}
-          </div>
-          <div class="actions">
-            ${statusPill(a.test_mode_only ? "Sandbox" : a.connection_status, a.connection_status === "connected" ? "ok" : a.connection_status === "pending_oauth" ? "warn" : "err")}
-            <button class="small" type="button" onclick="verifySocial(${a.id})">Verify</button>
-            <button class="small reject" type="button" onclick="disconnectSocial(${a.id})">Disconnect</button>
-          </div>
-        </div>`)
-        .join("")
-    : '<p class="muted">No social accounts connected yet. Connect Instagram or Facebook above.</p>';
-}
-
-$("#fbTargetForm").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const d = Object.fromEntries(new FormData(e.target));
-  try {
-    const res = await api("/api/social/facebook/target", {
-      method: "POST",
-      body: JSON.stringify(d),
-    });
-    toast(res.message);
-    e.target.reset();
-    await loadAllAutomationSections();
-  } catch (err) {
-    toast(err.message);
-  }
-});
-
-$("#fbTokenForm").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const d = Object.fromEntries(new FormData(e.target));
-  try {
-    const res = await api("/api/social/facebook/authorize-token", {
-      method: "POST",
-      body: JSON.stringify(d),
-    });
-    toast(res.message);
-    e.target.reset();
-    await loadAllAutomationSections();
-  } catch (err) {
-    toast(err.message);
-  }
-});
-
-window.connectSandbox = async (platform) => {
-  const label = platform === "instagram" ? "Trendora IG Sandbox" : "Trendora FB Page Sandbox";
-  try {
-    await api("/api/social/sandbox", {
-      method: "POST",
-      body: JSON.stringify({ platform, account_name: label }),
-    });
-    toast(`${platform} sandbox account connected.`);
-    await loadAllAutomationSections();
-  } catch (err) {
-    toast(err.message);
-  }
-};
-
-window.verifySocial = async (id) => {
-  try {
-    const res = await api(`/api/social/accounts/${id}/verify`, { method: "POST", body: JSON.stringify({}) });
-    toast(res.ok ? "Connection verified." : `Verification failed: ${res.error}`);
-    await loadSocialAccounts();
-  } catch (err) {
-    toast(err.message);
-  }
-};
-
-window.disconnectSocial = async (id) => {
-  try {
-    await api(`/api/social/accounts/${id}/disconnect`, { method: "POST", body: JSON.stringify({}) });
-    toast("Account disconnected.");
-    await loadAllAutomationSections();
-  } catch (err) {
-    toast(err.message);
-  }
-};
-
-// ---------------------------------------------------------------------------
 // Analytics & Publishing Logs
 // ---------------------------------------------------------------------------
 
@@ -836,7 +729,6 @@ async function loadAllAutomationSections() {
     loadAutomationProducts(),
     loadAiContent(),
     loadAutomationSchedules(),
-    loadSocialAccounts(),
     loadAnalytics(),
   ]);
   const failed = results.find((r) => r.status === "rejected");

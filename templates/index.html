@@ -19,7 +19,6 @@
     <a href="#automation-discovery">◇ Product Discovery</a>
     <a href="#automation-ai">✦ AI Content Generator</a>
     <a href="#automation-scheduler">▣ Publishing Scheduler</a>
-    <a href="#automation-social">◎ Social Connections</a>
     <a href="#automation-analytics">▤ Analytics & Logs</a>
 
     <span class="nav-group">CREATOR STUDIO (LEGACY)</span>
@@ -44,7 +43,7 @@
     <div>
       <p class="eyebrow">TRENDORA AFFILIATE MARKETING PLATFORM</p>
       <h1>Creator Studio &amp; AI Automation Center</h1>
-      <p class="muted">Authorized product discovery, Gemini AI content generation, IST 5-slot scheduling, and Meta Graph API publishing.</p>
+      <p class="muted">Authorized product discovery, Gemini AI content generation, IST 5-slot scheduling, and analytics.</p>
     </div>
     <div class="header-badges">
       <span id="headerModePill" class="local-pill">● TEST MODE</span>
@@ -90,13 +89,11 @@
         </div>
       </div>
 
-      <div class="stats stats-6" id="autoKpiGrid">
+      <div class="stats" id="autoKpiGrid">
         <article class="stat"><span>Automation Status</span><strong id="kpiAutoStatus">OFF</strong><small id="kpiModeLabel">Safe Test Mode</small></article>
         <article class="stat"><span>Today's Scheduled (IST)</span><strong id="kpiTodayScheduled">0 / 5</strong><small id="kpiTodayDate">--</small></article>
-        <article class="stat"><span>Published Posts</span><strong id="kpiPublished">0</strong><small>Both platforms verified</small></article>
+        <article class="stat"><span>Published Posts</span><strong id="kpiPublished">0</strong><small>Completed runs</small></article>
         <article class="stat"><span>Failed / Pending</span><strong id="kpiFailedPending">0 / 0</strong><small>Independent retry ready</small></article>
-        <article class="stat"><span>Instagram Status</span><strong id="kpiIgConn">Disconnected</strong><small id="kpiIgStats">0 pub · 0 fail</small></article>
-        <article class="stat"><span>Facebook Status</span><strong id="kpiFbConn">Disconnected</strong><small id="kpiFbStats">0 pub · 0 fail</small></article>
       </div>
 
       <div class="subhead-row">
@@ -305,55 +302,11 @@
       </div>
     </section>
 
-    <!-- E. SOCIAL MEDIA INTEGRATION -->
-    <section class="panel" id="automation-social">
-      <div class="section-head">
-        <div>
-          <p class="eyebrow">AI AUTOMATION CENTER · 05</p>
-          <h2>Social Media Connections (Meta v27.0)</h2>
-        </div>
-        <span class="tag">OAUTH 2.0 · ENCRYPTED TOKENS</span>
-      </div>
-
-      <div class="two-col">
-        <div class="subcard">
-          <h3>Instagram Professional</h3>
-          <p class="muted">Official Instagram API with Instagram Login (`instagram_business_basic`, `instagram_business_content_publish`).</p>
-          <div id="igReadinessNote" class="hint-box"></div>
-          <div class="actions">
-            <a class="primary btn-link" href="/api/social/instagram/connect">Connect Instagram OAuth</a>
-            <button class="small" type="button" onclick="connectSandbox('instagram')">Connect Test Sandbox IG</button>
-          </div>
-        </div>
-        <div class="subcard">
-          <h3>Facebook Page</h3>
-          <p class="muted">Official Facebook Pages API (`pages_show_list`, `pages_manage_posts`, `pages_read_engagement`).</p>
-          <div id="fbReadinessNote" class="hint-box"></div>
-          <form id="fbTargetForm" class="form-grid compact-form">
-            <label>Facebook Page URL or ID<input name="page_url" required placeholder="https://www.facebook.com/profile.php?id=..."></label>
-            <label>Page Label (optional)<input name="page_name" placeholder="e.g. Trendora Official Page"></label>
-            <button class="small wide" type="submit">Link Facebook Page URL / ID</button>
-          </form>
-          <form id="fbTokenForm" class="form-grid compact-form">
-            <label class="wide">Or paste Graph API Explorer User Token (exchanged locally, never a password)<input name="user_access_token" type="password" required placeholder="EAA... from Meta Graph API Explorer"></label>
-            <button class="small wide" type="submit">Authorize Page via Meta Token</button>
-          </form>
-          <div class="actions">
-            <a class="primary btn-link" href="/api/social/facebook/connect">Connect Facebook OAuth</a>
-            <button class="small" type="button" onclick="connectSandbox('facebook')">Connect Test Sandbox FB</button>
-          </div>
-        </div>
-      </div>
-
-      <h3 class="mt-20">Connected Accounts</h3>
-      <div id="socialAccountsList" class="item-list"></div>
-    </section>
-
-    <!-- F. ANALYTICS & LOGS -->
+    <!-- E. ANALYTICS & LOGS -->
     <section class="panel" id="automation-analytics">
       <div class="section-head">
         <div>
-          <p class="eyebrow">AI AUTOMATION CENTER · 06</p>
+          <p class="eyebrow">AI AUTOMATION CENTER · 05</p>
           <h2>Analytics &amp; Publishing Logs</h2>
         </div>
         <span class="tag">VERIFIED METRICS ONLY</span>
