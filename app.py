@@ -15,7 +15,7 @@ from auth import (
     login_required,
     rate_limit,
 )
-from config import IST_TZ, SECRET_KEY, ensure_local_ssl_cert, integration_readiness, is_https_enabled
+from config import IST_TZ, SECRET_KEY, ensure_local_ssl_cert, get_base_url, integration_readiness, is_https_enabled
 from database import get_db, init_db, log_activity, now_iso, transaction
 from services.ai_service import (
     generate_marketing_content,
@@ -594,6 +594,60 @@ def api_retry_automation_post(sid):
 @login_required
 def api_automation_analytics():
     return jsonify(compute_analytics_summary())
+
+
+@app.get("/api/public/catalog")
+def public_catalog():
+    """Public read-only feed of approved products for the Customer App (never exposes private notes or pending items)."""
+    base_url = get_base_url()
+    with get_db() as con:
+        rows = con.execute(
+            """
+            SELECT p.id, p.name, p.category, p.description, p.price, p.currency,
+                   p.image_url, p.availability_status, p.source_url,
+                   al.short_code, al.affiliate_url, al.disclosure_text
+            FROM products p
+            LEFT JOIN affiliate_links al ON al.id = (
+                SELECT id FROM affiliate_links
+                WHERE product_id = p.id AND is_approved = 1
+                ORDER BY id DESC LIMIT 1
+            )
+            WHERE p.approval_status = 'approved'
+            ORDER BY p.id DESC
+            """
+        ).fetchall()
+    catalog = []
+    for r in rows:
+        item = dict(r)
+        tracked_url = (
+            f"{base_url}/go/{item['short_code']}"
+            if item.get("short_code")
+            else (item.get("affiliate_url") or "")
+        )
+        catalog.append(
+            {
+                "id": item["id"],
+                "name": item["name"],
+                "category": item["category"] or "General",
+                "tag": item["category"] or "Featured",
+                "price": item["price"],
+                "old_price": None,
+                "rating": None,
+                "badge": "Creator Approved",
+                "description": item["description"] or "",
+                "features": [
+                    f"Category: {item['category'] or 'General'}",
+                    f"Availability: {item['availability_status'] or 'check listing'}",
+                    "Reviewed in Trendora Creator Dashboard",
+                ],
+                "image": item["image_url"] or "",
+                "affiliate_url": tracked_url,
+                "disclosure": item["disclosure_text"] or "As an Amazon Associate, we earn from qualifying purchases.",
+            }
+        )
+    resp = jsonify(catalog)
+    resp.headers["Access-Control-Allow-Origin"] = "*"
+    return resp
 
 
 @app.get("/go/<short_code>")

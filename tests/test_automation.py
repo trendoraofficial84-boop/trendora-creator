@@ -264,6 +264,14 @@ class TrendoraAutomationTestCase(unittest.TestCase):
         )
         self.assertEqual(r_cron_ok.status_code, 200)
 
+        # 8b. Public approved catalog only exposes approved products (never pending/unverified)
+        r_pub = self.client.get("/api/public/catalog")
+        self.assertEqual(r_pub.status_code, 200)
+        pub_items = r_pub.get_json()
+        self.assertEqual(len(pub_items), 1)
+        self.assertEqual(pub_items[0]["id"], valid_pid)
+        self.assertIn(f"/go/{short_code}", pub_items[0]["affiliate_url"])
+
         # 9. Legacy endpoints still work
         r_leg = self.client.post(
             "/api/content/generate",
