@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>Trendora | Creator Login</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <style>
+    body { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+    .login-shell { width: 100%; max-width: 460px; }
+    .login-card { background: var(--white); border: 1px solid var(--line); border-radius: 16px; padding: 28px; box-shadow: 0 12px 34px rgba(16, 24, 40, 0.08); }
+    .login-brand { display: flex; gap: 12px; align-items: center; margin-bottom: 20px; }
+    .login-brand .brand-mark { width: 42px; height: 42px; border-radius: 12px; background: var(--orange); color: #fff; display: grid; place-items: center; font-weight: 900; font-size: 22px; }
+    .login-brand b { letter-spacing: 1.6px; display: block; font-size: 15px; }
+    .login-brand small { color: var(--muted); font-size: 10px; letter-spacing: 1.4px; }
+    .login-form { display: grid; gap: 14px; margin-top: 16px; }
+    .err-banner { background: var(--err-bg); color: var(--err-ink); border-radius: 10px; padding: 10px 12px; font-size: 12px; margin-top: 12px; }
+    .info-note { font-size: 12px; color: var(--muted); margin-top: 14px; }
+  </style>
+</head>
+<body>
+  <div class="login-shell">
+    <div class="login-card">
+      <div class="login-brand">
+        <span class="brand-mark">T</span>
+        <div>
+          <b>TRENDORA</b>
+          <small>CREATOR STUDIO &amp; AUTOMATION</small>
+        </div>
+      </div>
+
+      <p class="eyebrow">SECURE CREATOR PORTAL</p>
+      <h1 id="loginTitle" style="font-size:24px;margin:4px 0 6px;">
+        {% if needs_setup %}Create Creator Account{% else %}Creator Sign In{% endif %}
+      </h1>
+      <p id="loginSubtitle" class="muted" style="margin:0;">
+        {% if needs_setup %}
+          First-time setup: create your dedicated Creator Admin login and password.
+        {% else %}
+          Sign in with your dedicated Creator credentials to access the Automation Center.
+        {% endif %}
+      </p>
+
+      <div id="loginError" class="err-banner {% if not error_message %}hidden{% endif %}">{{ error_message or '' }}</div>
+
+      <form id="loginPageForm" class="login-form">
+        <label>
+          <span id="userFieldLabel">{% if needs_setup %}Username{% else %}Username or Email{% endif %}</span>
+          <input name="username" required autocomplete="username" placeholder="trendora_creator">
+        </label>
+        <label id="emailField" class="{% if not needs_setup %}hidden{% endif %}">
+          Email
+          <input name="email" type="email" autocomplete="email" {% if needs_setup %}required{% endif %} placeholder="creator@trendora.local">
+        </label>
+        <label>
+          Password
+          <input name="password" type="password" required minlength="8" autocomplete="current-password" placeholder="Minimum 8 characters">
+        </label>
+        <div class="actions">
+          <button id="loginSubmitBtn" class="primary full-width" type="submit">
+            {% if needs_setup %}Create Creator Account &amp; Sign In{% else %}Sign In to Dashboard{% endif %}
+          </button>
+        </div>
+      </form>
+
+      {% if not needs_setup and allow_signup %}
+      <p class="info-note">
+        <button id="toggleModeBtn" class="small" type="button">Register another creator account</button>
+      </p>
+      {% endif %}
+      <p class="info-note">Protected with password hashing, HttpOnly session cookies, and CSRF validation.</p>
+    </div>
+  </div>
+
+  <script>
+    const theme = localStorage.getItem("trendora_theme") || "light";
+    document.documentElement.setAttribute("data-theme", theme);
+
+    let csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || "";
+    let mode = {{ '"register"' if needs_setup else '"login"' }};
+    const nextUrl = new URLSearchParams(window.location.search).get("next") || "/";
+
+    const errBox = document.getElementById("loginError");
+    const emailField = document.getElementById("emailField");
+    const toggleBtn = document.getElementById("toggleModeBtn");
+
+    if (toggleBtn) {
+      toggleBtn.addEventListener("click", () => {
+        mode = mode === "login" ? "register" : "login";
+        const isReg = mode === "register";
+        document.getElementById("loginTitle").textContent = isReg ? "Create Creator Account" : "Creator Sign In";
+        document.getElementById("userFieldLabel").textContent = isReg ? "Username" : "Username or Email";
+        document.getElementById("loginSubmitBtn").textContent = isReg ? "Create Creator Account & Sign In" : "Sign In to Dashboard";
+        emailField.classList.toggle("hidden", !isReg);
+        emailField.querySelector("input").required = isReg;
+        toggleBtn.textContent = isReg ? "Back to Sign In" : "Register another creator account";
+      });
+    }
+
+    document.getElementById("loginPageForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      errBox.classList.add("hidden");
+      const fd = new FormData(e.target);
+      const endpoint = mode === "register" ? "/api/auth/register" : "/api/auth/login";
+      const payload = mode === "register"
+        ? { username: fd.get("username"), email: fd.get("email"), password: fd.get("password") }
+        : { identifier: fd.get("username"), password: fd.get("password") };
+
+      try {
+        const res = await fetch(endpoint, {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (data.csrf_token) csrfToken = data.csrf_token;
+        if (!res.ok) throw new Error(data.error || "Sign in failed.");
+        window.location.href = nextUrl.startsWith("/") ? nextUrl : "/";
+      } catch (err) {
+        errBox.textContent = err.message;
+        errBox.classList.remove("hidden");
+      }
+    });
+  </script>
+</body>
+</html>

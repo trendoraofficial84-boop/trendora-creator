@@ -139,10 +139,7 @@ $("#authForm").addEventListener("submit", async (e) => {
 $("#logoutBtn").addEventListener("click", async () => {
   try {
     await api("/api/auth/logout", { method: "POST" });
-    authState.authenticated = false;
-    authState.user = null;
-    renderAuthUI();
-    toast("Signed out.");
+    window.location.href = "/login";
   } catch (err) {
     toast(err.message);
   }
@@ -860,10 +857,12 @@ async function loadAllDashboardData() {
 
   try {
     authState = await api("/api/auth/session");
-    renderAuthUI();
-    if (authState.authenticated) {
-      await loadAllDashboardData();
+    if (!authState.authenticated) {
+      window.location.href = "/login";
+      return;
     }
+    renderAuthUI();
+    await loadAllDashboardData();
   } catch (err) {
     toast(err.message);
   }

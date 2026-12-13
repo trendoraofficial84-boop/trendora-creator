@@ -43,7 +43,13 @@ class TrendoraAutomationTestCase(unittest.TestCase):
         self.assertNotEqual(enc, "EAAG_SAMPLE_META_TOKEN")
         self.assertEqual(decrypt_token(enc), "EAAG_SAMPLE_META_TOKEN")
 
-        # Unauthenticated rejection
+        # Unauthenticated root redirects to dedicated /login page; API rejects with 401
+        r_root = self.client.get("/")
+        self.assertEqual(r_root.status_code, 302)
+        self.assertIn("/login", r_root.headers.get("Location", ""))
+        r_login_page = self.client.get("/login")
+        self.assertEqual(r_login_page.status_code, 200)
+
         r_unauth = self.client.get("/api/automation/overview")
         self.assertEqual(r_unauth.status_code, 401)
 
@@ -70,6 +76,23 @@ class TrendoraAutomationTestCase(unittest.TestCase):
             json={"identifier": "creator1", "password": "Password123!"},
         )
         self.assertEqual(r_login.status_code, 200)
+
+        # Env-backed creator account seeding & login
+        os.environ["TRENDORA_ADMIN_USERNAME"] = "env_creator"
+        os.environ["TRENDORA_ADMIN_EMAIL"] = "env@trendora.local"
+        os.environ["TRENDORA_ADMIN_PASSWORD"] = "EnvPass123!"
+        seeded = trendora_app.ensure_env_creator_account()
+        self.assertIsNotNone(seeded)
+        self.assertEqual(seeded["username"], "env_creator")
+        self.client.post("/api/auth/logout", headers=self._headers(r_login.get_json()["csrf_token"]))
+        csrf3 = self._get_csrf()
+        r_env_login = self.client.post(
+            "/api/auth/login",
+            headers=self._headers(csrf3),
+            json={"identifier": "env_creator", "password": "EnvPass123!"},
+        )
+        self.assertEqual(r_env_login.status_code, 200)
+        self.client.post("/api/auth/logout", headers=self._headers(r_env_login.get_json()["csrf_token"]))
 
     def test_02_full_workflow_retry_pause_and_clicks(self):
         csrf = self._get_csrf()

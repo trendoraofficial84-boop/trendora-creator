@@ -10,6 +10,7 @@ from auth import (
     create_user,
     csrf_required,
     ensure_csrf_token,
+    ensure_env_creator_account,
     load_current_user,
     login_required,
     rate_limit,
@@ -61,6 +62,7 @@ app.config.update(
 )
 
 init_db()
+ensure_env_creator_account()
 
 
 @app.before_request
@@ -69,8 +71,30 @@ def _load_user_and_csrf():
     load_current_user()
 
 
+@app.get("/login")
+def login_page():
+    if g.current_user:
+        return redirect("/")
+    ensure_env_creator_account()
+    with get_db() as con:
+        user_count = con.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+    err = request.args.get("error") or request.args.get("oauth_error") or ""
+    return render_template(
+        "login.html",
+        csrf_token=ensure_csrf_token(),
+        needs_setup=(user_count == 0),
+        error_message=err,
+        allow_signup=False,
+    )
+
+
 @app.get("/")
 def home():
+    if not g.current_user:
+        err = request.args.get("oauth_error", "")
+        if err:
+            return redirect(f"/login?error={err}")
+        return redirect("/login")
     with get_db() as con:
         stats = {
             "products": con.execute("SELECT COUNT(*) FROM products").fetchone()[0],
@@ -133,6 +157,7 @@ def auth_register():
     except ValueError as exc:
         return jsonify(error=str(exc)), 400
     session["user_id"] = user["id"]
+    session["auth_username"] = user["username"]
     log_activity("user_registered", user["username"])
     return jsonify(user=user, csrf_token=ensure_csrf_token(), message="Creator account created.")
 
@@ -146,6 +171,7 @@ def auth_login():
     if not user:
         return jsonify(error="Invalid username/email or password."), 401
     session["user_id"] = user["id"]
+    session["auth_username"] = user["username"]
     log_activity("user_login", user["username"])
     return jsonify(user=user, csrf_token=ensure_csrf_token(), message="Signed in.")
 
@@ -156,6 +182,7 @@ def auth_login():
 def auth_logout():
     username = g.current_user["username"] if g.current_user else ""
     session.pop("user_id", None)
+    session.pop("auth_username", None)
     log_activity("user_logout", username)
     return jsonify(message="Signed out.", csrf_token=ensure_csrf_token())
 
@@ -669,7 +696,7 @@ def api_social_disconnect(aid):
 @app.get("/api/social/facebook/connect")
 def api_facebook_connect():
     if not g.current_user:
-        return redirect("/?oauth_error=Please+sign+in+on+the+dashboard+before+connecting+Facebook")
+        return redirect("/login?error=Please+sign+in+before+connecting+Facebook")
     state = secrets.token_urlsafe(24)
     session["fb_oauth_state"] = state
     try:
@@ -682,7 +709,7 @@ def api_facebook_connect():
 @app.get("/api/social/facebook/callback")
 def api_facebook_callback():
     if not g.current_user:
-        return redirect("/?oauth_error=Session+expired+or+unauthenticated.+Sign+in+and+retry+OAuth")
+        return redirect("/login?error=Session+expired.+Sign+in+and+retry+Facebook+OAuth")
     state = request.args.get("state", "")
     expected = session.pop("fb_oauth_state", "")
     if not state or not expected or not secrets.compare_digest(state, expected):
@@ -701,7 +728,7 @@ def api_facebook_callback():
 @app.get("/api/social/instagram/connect")
 def api_instagram_connect():
     if not g.current_user:
-        return redirect("/?oauth_error=Please+sign+in+on+the+dashboard+before+connecting+Instagram")
+        return redirect("/login?error=Please+sign+in+before+connecting+Instagram")
     state = secrets.token_urlsafe(24)
     session["ig_oauth_state"] = state
     try:
@@ -714,7 +741,7 @@ def api_instagram_connect():
 @app.get("/api/social/instagram/callback")
 def api_instagram_callback():
     if not g.current_user:
-        return redirect("/?oauth_error=Session+expired+or+unauthenticated.+Sign+in+and+retry+OAuth")
+        return redirect("/login?error=Session+expired.+Sign+in+and+retry+Instagram+OAuth")
     state = request.args.get("state", "")
     expected = session.pop("ig_oauth_state", "")
     if not state or not expected or not secrets.compare_digest(state, expected):
