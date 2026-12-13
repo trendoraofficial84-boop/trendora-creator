@@ -1,0 +1,456 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>Trendora | Creator Studio & AI Automation Center</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<aside class="sidebar">
+  <div class="brand">
+    <span class="brand-mark">T</span>
+    <div><b>TRENDORA</b><small>CREATOR & AUTOMATION</small></div>
+  </div>
+  <nav>
+    <span class="nav-group">AI AUTOMATION CENTER</span>
+    <a class="active" href="#automation-overview">⚡ Automation Overview</a>
+    <a href="#automation-discovery">◇ Product Discovery</a>
+    <a href="#automation-ai">✦ AI Content Generator</a>
+    <a href="#automation-scheduler">▣ Publishing Scheduler</a>
+    <a href="#automation-social">◎ Social Connections</a>
+    <a href="#automation-analytics">▤ Analytics & Logs</a>
+
+    <span class="nav-group">CREATOR STUDIO (LEGACY)</span>
+    <a href="#overview">▦ Studio Overview</a>
+    <a href="#products">◇ Product Research</a>
+    <a href="#studio">✎ Content Studio</a>
+    <a href="#review">✓ Approval Queue</a>
+    <a href="#planner">▣ Manual Planner</a>
+  </nav>
+  <div class="sidebar-footer">
+    <button id="themeToggle" class="ghost-btn full-width" type="button">◐ Toggle Light / Dark</button>
+    <div id="userBadge" class="side-note hidden">
+      <b id="userDisplayName">Creator</b>
+      <p id="userDisplayEmail"></p>
+      <button id="logoutBtn" class="small-dark full-width" type="button">Sign out</button>
+    </div>
+  </div>
+</aside>
+
+<main>
+  <header>
+    <div>
+      <p class="eyebrow">TRENDORA AFFILIATE MARKETING PLATFORM</p>
+      <h1>Creator Studio &amp; AI Automation Center</h1>
+      <p class="muted">Authorized product discovery, Gemini AI content generation, IST 5-slot scheduling, and Meta Graph API publishing.</p>
+    </div>
+    <div class="header-badges">
+      <span id="headerModePill" class="local-pill">● TEST MODE</span>
+      <span id="headerAutoPill" class="local-pill">AUTOMATION: OFF</span>
+      <span id="headerIstClock" class="local-pill">IST --:--</span>
+    </div>
+  </header>
+
+  <!-- Authentication Gate -->
+  <section id="authGate" class="panel auth-panel hidden">
+    <div class="section-head">
+      <div>
+        <p class="eyebrow">SECURE WORKSPACE ACCESS</p>
+        <h2 id="authHeading">Sign in to Trendora</h2>
+      </div>
+      <span class="tag">AUTH + CSRF PROTECTED</span>
+    </div>
+    <p id="authSubtitle" class="muted">Sign in to manage products, OAuth tokens, AI content, and scheduled publishing.</p>
+    <form id="authForm" class="form-grid">
+      <label id="authUserLabel">Username<input name="username" required placeholder="creator_admin"></label>
+      <label id="authEmailLabel" class="hidden">Email<input name="email" type="email" placeholder="creator@example.com"></label>
+      <label class="wide">Password<input name="password" type="password" required minlength="8" placeholder="Minimum 8 characters"></label>
+      <div class="actions wide">
+        <button id="authSubmitBtn" class="primary" type="submit">Sign In</button>
+        <button id="authSwitchBtn" class="small" type="button">Need an account?</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- Authenticated App Content -->
+  <div id="appWorkspace" class="hidden">
+    <!-- A. AUTOMATION OVERVIEW -->
+    <section class="panel" id="automation-overview">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">AI AUTOMATION CENTER · 01</p>
+          <h2>Automation Overview</h2>
+        </div>
+        <div class="actions">
+          <span id="workerStatusBadge" class="status">Worker: checking</span>
+          <button id="toggleAutomationBtn" class="primary" type="button">Enable Automation</button>
+          <button id="toggleTestModeBtn" class="small" type="button">Test Mode: ON</button>
+        </div>
+      </div>
+
+      <div class="stats stats-6" id="autoKpiGrid">
+        <article class="stat"><span>Automation Status</span><strong id="kpiAutoStatus">OFF</strong><small id="kpiModeLabel">Safe Test Mode</small></article>
+        <article class="stat"><span>Today's Scheduled (IST)</span><strong id="kpiTodayScheduled">0 / 5</strong><small id="kpiTodayDate">--</small></article>
+        <article class="stat"><span>Published Posts</span><strong id="kpiPublished">0</strong><small>Both platforms verified</small></article>
+        <article class="stat"><span>Failed / Pending</span><strong id="kpiFailedPending">0 / 0</strong><small>Independent retry ready</small></article>
+        <article class="stat"><span>Instagram Status</span><strong id="kpiIgConn">Disconnected</strong><small id="kpiIgStats">0 pub · 0 fail</small></article>
+        <article class="stat"><span>Facebook Status</span><strong id="kpiFbConn">Disconnected</strong><small id="kpiFbStats">0 pub · 0 fail</small></article>
+      </div>
+
+      <div class="subhead-row">
+        <div>
+          <h3>Daily IST Publishing Slots (Asia/Kolkata)</h3>
+          <p class="hint">5 daily slots assigned automatically without duplicate products: 09:00 AM, 12:00 PM, 03:00 PM, 06:00 PM, 09:00 PM.</p>
+        </div>
+        <div class="actions">
+          <button id="runCycleBtn" class="primary" type="button">▶ Run Full 7-Step Cycle</button>
+          <button id="processDueBtn" class="small" type="button">⚡ Process Due Posts</button>
+        </div>
+      </div>
+      <div id="istSlotsGrid" class="slots-grid"></div>
+    </section>
+
+    <!-- B. PRODUCT DISCOVERY -->
+    <section class="panel" id="automation-discovery">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">AI AUTOMATION CENTER · 02</p>
+          <h2>Product Discovery &amp; Compliance</h2>
+        </div>
+        <span class="tag">NO SCRAPING · AUTHORIZED SOURCES ONLY</span>
+      </div>
+
+      <div class="two-col">
+        <div>
+          <h3>Add / Update Eligible Product</h3>
+          <form id="autoProductForm" class="form-grid">
+            <label>Product name<input name="name" required placeholder="e.g. Ergonomic Aluminum Laptop Stand"></label>
+            <label>Category
+              <select name="category">
+                <option>Tech &amp; Gadgets</option>
+                <option>Student Essentials</option>
+                <option>Home &amp; Living</option>
+                <option>Lifestyle</option>
+                <option>General</option>
+              </select>
+            </label>
+            <label>Price (verified)<input name="price" type="number" step="0.01" min="0" placeholder="e.g. 1299"></label>
+            <label>ASIN (optional)<input name="external_asin" placeholder="e.g. B0EXAMPLE1"></label>
+            <label class="wide">Affiliate tracking URL (Amazon tag required)<input name="affiliate_url" type="url" required placeholder="https://www.amazon.in/dp/B0EXAMPLE1?tag=yourtag-21"></label>
+            <label class="wide">Authorized product image URL<input name="image_url" type="url" required placeholder="https://..."></label>
+            <label>Image permission
+              <select name="image_permission_status">
+                <option value="approved">Approved / Owned / PA-API Licensed</option>
+                <option value="unverified">Unverified</option>
+                <option value="restricted">Restricted</option>
+              </select>
+            </label>
+            <label>Availability
+              <select name="availability_status">
+                <option value="available">Verified Available</option>
+                <option value="unknown">Unknown</option>
+                <option value="unavailable">Unavailable</option>
+              </select>
+            </label>
+            <label class="wide">Product description &amp; factual specs<textarea name="description" required placeholder="Describe verified features without fabricated claims."></textarea></label>
+            <button class="primary wide" type="submit">Save &amp; Validate Product</button>
+          </form>
+        </div>
+
+        <div>
+          <h3>Authorized Feed Import &amp; Amazon API</h3>
+          <form id="amazonSearchForm" class="form-grid compact-form">
+            <label>Official Amazon PA-API Search<input name="keywords" placeholder="e.g. usb-c desk lamp"></label>
+            <div class="align-end"><button class="small" type="submit">Search Amazon API</button></div>
+          </form>
+          <div id="amazonApiStatus" class="hint-box"></div>
+
+          <form id="feedImportForm" class="form-grid">
+            <label class="wide">Authorized Product Feed (JSON Array)
+              <textarea name="feed_json" placeholder='[{"name":"USB-C Desk Lamp","category":"Home & Living","price":1499,"affiliate_url":"https://www.amazon.in/dp/B0TEST0001?tag=trendora-21","image_url":"https://images.unsplash.com/photo-1507473885765-e6ed057f782c?auto=format&fit=crop&w=900&q=80","image_permission_status":"approved","availability_status":"available","description":"LED desk lamp with adjustable brightness levels and USB-C power."}]'></textarea>
+            </label>
+            <div class="actions wide">
+              <button class="primary" type="submit">Import Authorized Feed</button>
+              <button id="fillSampleFeedBtn" class="small" type="button">Insert Valid Feed Template</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <h3 class="mt-20">Product Catalogue &amp; Compliance Queue</h3>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Product</th>
+              <th>Price</th>
+              <th>Compliance</th>
+              <th>Approval</th>
+              <th>Affiliate Link &amp; Clicks</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="autoProductTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- C. AI CONTENT GENERATOR -->
+    <section class="panel" id="automation-ai">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">AI AUTOMATION CENTER · 03</p>
+          <h2>AI Content Generator</h2>
+        </div>
+        <span id="aiReadinessBadge" class="tag">Backend AI Ready</span>
+      </div>
+
+      <form id="aiGenForm" class="form-grid">
+        <label>Select Product
+          <select name="product_id" id="aiProductSelect" required>
+            <option value="">Choose a product...</option>
+          </select>
+        </label>
+        <label>Target Platform
+          <select name="platform">
+            <option value="both">Both Instagram &amp; Facebook</option>
+            <option value="instagram">Instagram only</option>
+            <option value="facebook">Facebook only</option>
+          </select>
+        </label>
+        <label>Tone
+          <select name="tone">
+            <option value="informative">Informative &amp; Helpful</option>
+            <option value="concise">Concise Spotlight</option>
+            <option value="editorial">Editorial Guide</option>
+          </select>
+        </label>
+        <label class="checkbox-inline">
+          <input type="checkbox" name="auto_approve"> Auto-approve if compliance passes
+        </label>
+        <div class="actions wide">
+          <button class="primary" type="submit">✦ Generate Captions, Hashtags &amp; Creative</button>
+        </div>
+      </form>
+      <p class="hint">Disclosure enforced automatically: <em>"As an Amazon Associate, we earn from qualifying purchases."</em></p>
+
+      <div id="aiContentList" class="item-list"></div>
+    </section>
+
+    <!-- D. PUBLISHING SCHEDULER -->
+    <section class="panel" id="automation-scheduler">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">AI AUTOMATION CENTER · 04</p>
+          <h2>Publishing Scheduler (IST)</h2>
+        </div>
+        <span class="tag">5 DAILY SLOTS · INDEPENDENT RETRY</span>
+      </div>
+
+      <form id="autoScheduleForm" class="form-grid">
+        <label>Approved AI Content
+          <select name="generated_content_id" id="autoScheduleContentSelect" required>
+            <option value="">Choose approved &amp; valid content...</option>
+          </select>
+        </label>
+        <label>Date (IST)
+          <input type="date" name="slot_date" id="scheduleDateInput">
+        </label>
+        <label>IST Slot Time (leave Auto for next free slot)
+          <select name="slot_time_ist">
+            <option value="">Auto-assign next free slot</option>
+            <option value="09:00">09:00 AM IST</option>
+            <option value="12:00">12:00 PM IST</option>
+            <option value="15:00">03:00 PM IST</option>
+            <option value="18:00">06:00 PM IST</option>
+            <option value="21:00">09:00 PM IST</option>
+          </select>
+        </label>
+        <div class="align-end">
+          <button class="primary" type="submit">Schedule Post</button>
+        </div>
+      </form>
+
+      <div class="toolbar-row">
+        <div class="filter-pills" id="scheduleStatusFilters">
+          <button type="button" class="filter active" data-sched-status="all">All</button>
+          <button type="button" class="filter" data-sched-status="scheduled">Scheduled</button>
+          <button type="button" class="filter" data-sched-status="published">Published</button>
+          <button type="button" class="filter" data-sched-status="partial">Partial</button>
+          <button type="button" class="filter" data-sched-status="retry_scheduled">Retry Queued</button>
+          <button type="button" class="filter" data-sched-status="failed">Failed</button>
+          <button type="button" class="filter" data-sched-status="uncertain">Uncertain</button>
+        </div>
+        <label class="inline-date">Calendar Date:
+          <input type="date" id="calendarFilterDate">
+        </label>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>IST Slot</th>
+              <th>Content &amp; Product</th>
+              <th>Instagram</th>
+              <th>Facebook</th>
+              <th>Overall</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="autoScheduleTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- E. SOCIAL MEDIA INTEGRATION -->
+    <section class="panel" id="automation-social">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">AI AUTOMATION CENTER · 05</p>
+          <h2>Social Media Connections (Meta v27.0)</h2>
+        </div>
+        <span class="tag">OAUTH 2.0 · ENCRYPTED TOKENS</span>
+      </div>
+
+      <div class="two-col">
+        <div class="subcard">
+          <h3>Instagram Professional</h3>
+          <p class="muted">Official Instagram API with Instagram Login (`instagram_business_basic`, `instagram_business_content_publish`).</p>
+          <div id="igReadinessNote" class="hint-box"></div>
+          <div class="actions">
+            <a class="primary btn-link" href="/api/social/instagram/connect">Connect Instagram OAuth</a>
+            <button class="small" type="button" onclick="connectSandbox('instagram')">Connect Test Sandbox IG</button>
+          </div>
+        </div>
+        <div class="subcard">
+          <h3>Facebook Page</h3>
+          <p class="muted">Official Facebook Pages API (`pages_show_list`, `pages_manage_posts`, `pages_read_engagement`).</p>
+          <div id="fbReadinessNote" class="hint-box"></div>
+          <form id="fbTargetForm" class="form-grid compact-form">
+            <label>Facebook Page URL or ID<input name="page_url" required placeholder="https://www.facebook.com/profile.php?id=..."></label>
+            <label>Page Label (optional)<input name="page_name" placeholder="e.g. Trendora Official Page"></label>
+            <button class="small wide" type="submit">Link Facebook Page URL / ID</button>
+          </form>
+          <form id="fbTokenForm" class="form-grid compact-form">
+            <label class="wide">Or paste Graph API Explorer User Token (exchanged locally, never a password)<input name="user_access_token" type="password" required placeholder="EAA... from Meta Graph API Explorer"></label>
+            <button class="small wide" type="submit">Authorize Page via Meta Token</button>
+          </form>
+          <div class="actions">
+            <a class="primary btn-link" href="/api/social/facebook/connect">Connect Facebook OAuth</a>
+            <button class="small" type="button" onclick="connectSandbox('facebook')">Connect Test Sandbox FB</button>
+          </div>
+        </div>
+      </div>
+
+      <h3 class="mt-20">Connected Accounts</h3>
+      <div id="socialAccountsList" class="item-list"></div>
+    </section>
+
+    <!-- F. ANALYTICS & LOGS -->
+    <section class="panel" id="automation-analytics">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">AI AUTOMATION CENTER · 06</p>
+          <h2>Analytics &amp; Publishing Logs</h2>
+        </div>
+        <span class="tag">VERIFIED METRICS ONLY</span>
+      </div>
+
+      <div class="stats">
+        <article class="stat"><span>Products Imported</span><strong id="anProducts">0</strong><small id="anApprovedProducts">0 approved</small></article>
+        <article class="stat"><span>AI Posts Generated</span><strong id="anGenerated">0</strong><small id="anValidGenerated">0 valid</small></article>
+        <article class="stat"><span>Success Rate</span><strong id="anSuccessRate">0%</strong><small>Across IG &amp; FB attempts</small></article>
+        <article class="stat"><span>Failure Rate</span><strong id="anFailureRate">0%</strong><small>Tracked independently</small></article>
+      </div>
+
+      <div class="two-col mt-20">
+        <div class="subcard">
+          <h3>Platform Publishing Breakdown</h3>
+          <div id="platformChartBox" class="chart-box"></div>
+        </div>
+        <div class="subcard">
+          <h3>Product-Wise Affiliate Clicks</h3>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Product</th><th>Published</th><th>Clicks</th><th>Tracked Link</th></tr></thead>
+              <tbody id="productClicksTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <h3 class="mt-20">Recent Publishing Logs</h3>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr><th>Time</th><th>Product &amp; Slot</th><th>Platform</th><th>Mode</th><th>Status</th><th>External ID / Error</th></tr>
+          </thead>
+          <tbody id="publishingLogsTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- EXISTING CREATOR STUDIO SECTIONS (PRESERVED) -->
+    <section id="overview" class="panel">
+      <div class="section-head"><div><p class="eyebrow">CREATOR STUDIO (EXISTING)</p><h2>Studio Overview</h2></div><span class="tag">LEGACY WORKSPACE</span></div>
+      <div class="stats">
+        <article class="stat"><span>Products researched</span><strong>{{ stats.products }}</strong><small>Saved in your workspace</small></article>
+        <article class="stat"><span>Drafts in progress</span><strong>{{ stats.drafts }}</strong><small>Need review</small></article>
+        <article class="stat"><span>Approved content</span><strong>{{ stats.approved }}</strong><small>Ready for manual publishing</small></article>
+        <article class="stat"><span>Planned posts</span><strong>{{ stats.scheduled }}</strong><small>Manual publishing planner</small></article>
+      </div>
+    </section>
+
+    <section class="panel" id="products">
+      <div class="section-head"><div><p class="eyebrow">RESEARCH LIBRARY</p><h2>Product research</h2></div><span class="tag">01 / DISCOVER</span></div>
+      <form id="productForm" class="form-grid">
+        <label>Product name<input name="name" required placeholder="e.g. Adjustable laptop stand"></label>
+        <label>Category<select name="category"><option>Tech &amp; Gadgets</option><option>Student Essentials</option><option>Home &amp; Living</option><option>Lifestyle</option><option>General</option></select></label>
+        <label class="wide">Research/source URL<input name="source_url" type="url" placeholder="https://... (optional)"></label>
+        <label class="wide">Research notes<textarea name="notes" placeholder="What does it do? What should be verified?"></textarea></label>
+        <button class="primary">Save product</button>
+      </form>
+      <div id="productList" class="item-list"></div>
+    </section>
+
+    <section class="panel" id="studio">
+      <div class="section-head"><div><p class="eyebrow">DRAFT GENERATOR</p><h2>Content studio</h2></div><span class="tag">02 / CREATE</span></div>
+      <form id="contentForm" class="form-grid">
+        <label>Draft title<input name="title" required placeholder="5 useful desk accessories for students"></label>
+        <label>Related product<select name="product_id" id="productSelect"><option value="">General topic / no product</option></select></label>
+        <label>Platform<select name="platform"><option>Instagram</option><option>YouTube</option><option>Website</option><option>Facebook</option></select></label>
+        <label>Content type<select name="content_type"><option>Post</option><option>Short video</option><option>Article</option><option>Comparison</option></select></label>
+        <label class="wide">Research notes / points to cover<textarea name="notes" placeholder="Add verified facts or questions to investigate."></textarea></label>
+        <button class="primary">Generate starter draft</button>
+      </form>
+      <div id="draftResult" class="draft-result hidden"></div>
+    </section>
+
+    <section class="panel" id="review">
+      <div class="section-head"><div><p class="eyebrow">QUALITY CONTROL</p><h2>Approval queue</h2></div><span class="tag">03 / REVIEW</span></div>
+      <div id="contentList" class="item-list"></div>
+    </section>
+
+    <section class="panel" id="planner">
+      <div class="section-head"><div><p class="eyebrow">MANUAL PUBLISHING</p><h2>Publishing planner</h2></div><span class="tag">04 / PLAN</span></div>
+      <form id="scheduleForm" class="form-grid">
+        <label>Approved content<select name="content_id" id="approvedSelect" required><option value="">Choose approved content</option></select></label>
+        <label>Channel<select name="channel"><option>Instagram</option><option>YouTube</option><option>Website</option></select></label>
+        <label>Planned date/time<input type="datetime-local" name="publish_at" required></label>
+        <button class="primary">Add to planner</button>
+      </form>
+      <div id="scheduleList" class="item-list"></div>
+      <a class="export-link" href="/export/approved.csv">↓ Export approved content as CSV</a>
+    </section>
+  </div>
+
+  <footer>Trendora · AI Affiliate Marketing Automation · As an Amazon Associate, we earn from qualifying purchases.</footer>
+</main>
+
+<div id="toast" class="toast"></div>
+<script src="/static/app.js"></script>
+</body>
+</html>
