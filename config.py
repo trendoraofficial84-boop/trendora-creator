@@ -18,6 +18,10 @@ BASE_DIR = Path(__file__).resolve().parent
 load_dotenv(BASE_DIR / ".env")
 
 IS_VERCEL = bool(os.environ.get("VERCEL"))
+DATABASE_URL = (
+    os.environ.get("DATABASE_URL", "").strip()
+    or os.environ.get("POSTGRES_URL", "").strip()
+)
 DB_PATH = (
     Path(os.environ["TRENDORA_DB_PATH"])
     if os.environ.get("TRENDORA_DB_PATH")
@@ -94,6 +98,13 @@ def get_base_url() -> str:
     if vercel_host:
         return f"https://{vercel_host}".rstrip("/")
     return "https://127.0.0.1:5000" if is_https_enabled() else "http://127.0.0.1:5000"
+
+
+def get_customer_app_url() -> str:
+    explicit = os.environ.get("CUSTOMER_APP_URL", "").strip()
+    if explicit:
+        return explicit.rstrip("/")
+    return "https://trendoracustomerapp.vercel.app" if IS_VERCEL else "http://127.0.0.1:5001"
 
 
 def is_https_enabled() -> bool:

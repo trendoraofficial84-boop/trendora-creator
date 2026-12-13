@@ -250,8 +250,11 @@ $("#processDueBtn").addEventListener("click", async () => {
 // Product Discovery & Compliance
 // ---------------------------------------------------------------------------
 
+let cachedProducts = [];
+
 async function loadAutomationProducts() {
   const rows = await api("/api/products");
+  cachedProducts = rows;
   $("#autoProductTableBody").innerHTML = rows.length
     ? rows
         .map((p) => {
@@ -272,11 +275,12 @@ async function loadAutomationProducts() {
             </td>
             <td>${priceTxt}<br><small class="muted">${esc(p.availability_status || "unknown")}</small></td>
             <td>${statusPill(valid ? "Valid" : "Needs review", valid ? "ok" : "warn")}${errs ? `<br><small class="muted">${esc(errs)}</small>` : ""}</td>
-            <td>${statusPill(p.approval_status || "pending", appTone)}</td>
+            <td>${statusPill(p.approval_status === "approved" ? "Live on Storefront" : (p.approval_status || "pending"), appTone)}</td>
             <td><small>${tracked}</small><br><small class="muted">${Number(p.click_count || 0)} clicks</small></td>
             <td>
               <div class="actions">
-                ${p.approval_status !== "approved" ? `<button class="small approve" type="button" onclick="setProductApproval(${p.id},'approved')">Approve</button>` : `<button class="small" type="button" onclick="setProductApproval(${p.id},'paused')">Pause</button>`}
+                <button class="small" type="button" onclick="editProduct(${p.id})">Edit</button>
+                ${p.approval_status !== "approved" ? `<button class="small approve" type="button" onclick="setProductApproval(${p.id},'approved')">Publish to Storefront</button>` : `<button class="small" type="button" onclick="setProductApproval(${p.id},'paused')">Unpublish</button>`}
                 <button class="small" type="button" onclick="quickGenerateForProduct(${p.id})">✦ AI Draft</button>
               </div>
             </td>
@@ -295,6 +299,35 @@ async function loadAutomationProducts() {
   $("#productSelect").innerHTML = '<option value="">General topic / no product</option>' +
     rows.map((p) => `<option value="${p.id}">${esc(p.name)}</option>`).join("");
 }
+
+window.editProduct = (id) => {
+  const p = cachedProducts.find((x) => x.id === id);
+  if (!p) return;
+  const f = $("#autoProductForm");
+  f.editing_product_id.value = p.id;
+  f.name.value = p.name || "";
+  if ([...f.category.options].some((o) => o.value === p.category || o.text === p.category)) {
+    f.category.value = p.category;
+  }
+  f.price.value = p.price ?? "";
+  f.external_asin.value = p.external_asin || "";
+  f.affiliate_url.value = p.affiliate_url || p.source_url || "";
+  f.image_url.value = p.image_url || "";
+  f.image_permission_status.value = p.image_permission_status || "unverified";
+  f.availability_status.value = p.availability_status || "unknown";
+  f.description.value = p.description || p.notes || "";
+  $("#saveProductBtn").textContent = "Update & Validate Product";
+  $("#cancelEditProductBtn").classList.remove("hidden");
+  f.scrollIntoView({ behavior: "smooth" });
+};
+
+$("#cancelEditProductBtn").addEventListener("click", () => {
+  const f = $("#autoProductForm");
+  f.reset();
+  f.editing_product_id.value = "";
+  $("#saveProductBtn").textContent = "Save & Validate Product";
+  $("#cancelEditProductBtn").classList.add("hidden");
+});
 
 window.setProductApproval = async (id, status) => {
   try {
@@ -327,10 +360,17 @@ window.quickGenerateForProduct = async (productId) => {
 $("#autoProductForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const d = Object.fromEntries(new FormData(e.target));
+  const editId = d.editing_product_id;
+  delete d.editing_product_id;
   try {
-    const res = await api("/api/products", { method: "POST", body: JSON.stringify(d) });
-    toast(res.compliance_valid ? "Product saved & passed compliance." : "Product saved (review warnings before approving).");
+    const res = editId
+      ? await api(`/api/products/${editId}`, { method: "PUT", body: JSON.stringify(d) })
+      : await api("/api/products", { method: "POST", body: JSON.stringify(d) });
+    toast(res.compliance_valid ? "Product saved & passed compliance." : "Product saved (review warnings before publishing).");
     e.target.reset();
+    e.target.editing_product_id.value = "";
+    $("#saveProductBtn").textContent = "Save & Validate Product";
+    $("#cancelEditProductBtn").classList.add("hidden");
     await loadAllAutomationSections();
   } catch (err) {
     toast(err.message);

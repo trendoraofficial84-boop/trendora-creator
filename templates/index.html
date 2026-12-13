@@ -20,6 +20,7 @@
     <a href="#automation-ai">✦ AI Content Generator</a>
     <a href="#automation-scheduler">▣ Publishing Scheduler</a>
     <a href="#automation-analytics">▤ Analytics & Logs</a>
+    <a href="{{ customer_app_url }}" target="_blank" rel="noopener noreferrer">↗ Customer Storefront</a>
 
     <span class="nav-group">CREATOR STUDIO (LEGACY)</span>
     <a href="#overview">▦ Studio Overview</a>
@@ -46,6 +47,7 @@
       <p class="muted">Authorized product discovery, Gemini AI content generation, IST 5-slot scheduling, and analytics.</p>
     </div>
     <div class="header-badges">
+      <a class="local-pill" href="{{ customer_app_url }}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">↗ Open Customer App</a>
       <span id="headerModePill" class="local-pill">● TEST MODE</span>
       <span id="headerAutoPill" class="local-pill">AUTOMATION: OFF</span>
       <span id="headerIstClock" class="local-pill">IST --:--</span>
@@ -123,12 +125,19 @@
         <div>
           <h3>Add / Update Eligible Product</h3>
           <form id="autoProductForm" class="form-grid">
+            <input type="hidden" name="editing_product_id" id="editingProductId">
             <label>Product name<input name="name" required placeholder="e.g. Ergonomic Aluminum Laptop Stand"></label>
             <label>Category
               <select name="category">
                 <option>Tech &amp; Gadgets</option>
                 <option>Student Essentials</option>
                 <option>Home &amp; Living</option>
+                <option>Home &amp; Kitchen</option>
+                <option>Health &amp; Personal Care</option>
+                <option>Beauty</option>
+                <option>Shoes &amp; Handbags</option>
+                <option>Garden &amp; Outdoors</option>
+                <option>Kindle Store</option>
                 <option>Lifestyle</option>
                 <option>General</option>
               </select>
@@ -152,7 +161,10 @@
               </select>
             </label>
             <label class="wide">Product description &amp; factual specs<textarea name="description" required placeholder="Describe verified features without fabricated claims."></textarea></label>
-            <button class="primary wide" type="submit">Save &amp; Validate Product</button>
+            <div class="actions wide">
+              <button class="primary" id="saveProductBtn" type="submit">Save &amp; Validate Product</button>
+              <button class="small hidden" id="cancelEditProductBtn" type="button">Cancel Edit</button>
+            </div>
           </form>
         </div>
 

@@ -15,7 +15,15 @@ from auth import (
     login_required,
     rate_limit,
 )
-from config import IST_TZ, SECRET_KEY, ensure_local_ssl_cert, get_base_url, integration_readiness, is_https_enabled
+from config import (
+    IST_TZ,
+    SECRET_KEY,
+    ensure_local_ssl_cert,
+    get_base_url,
+    get_customer_app_url,
+    integration_readiness,
+    is_https_enabled,
+)
 from database import get_db, init_db, log_activity, now_iso, transaction
 from services.ai_service import (
     generate_marketing_content,
@@ -89,7 +97,12 @@ def home():
             "approved": con.execute("SELECT COUNT(*) FROM content WHERE status='approved'").fetchone()[0],
             "scheduled": con.execute("SELECT COUNT(*) FROM schedules WHERE status='planned'").fetchone()[0],
         }
-    return render_template("index.html", stats=stats, csrf_token=ensure_csrf_token())
+    return render_template(
+        "index.html",
+        stats=stats,
+        csrf_token=ensure_csrf_token(),
+        customer_app_url=get_customer_app_url(),
+    )
 
 
 @app.get("/api/health")
@@ -647,6 +660,7 @@ def public_catalog():
         )
     resp = jsonify(catalog)
     resp.headers["Access-Control-Allow-Origin"] = "*"
+    resp.headers["Cache-Control"] = "no-store, max-age=0"
     return resp
 
 

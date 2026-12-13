@@ -1,19 +1,203 @@
-import json
-import sqlite3
 from contextlib import contextmanager
 from datetime import datetime
-from typing import Iterator
+import json
+import re
+import sqlite3
+from typing import Any, Iterator
 
-from config import DB_PATH, DEFAULT_DISCLOSURE, DEFAULT_IST_SLOTS
+import config
+from config import DEFAULT_DISCLOSURE, DEFAULT_IST_SLOTS
+
+# Keep module-level attribute for backward compatibility (including test overrides)
+DB_PATH = config.DB_PATH
 
 
 def now_iso() -> str:
     return datetime.now().isoformat(timespec="seconds")
 
 
+def use_postgres() -> bool:
+    return bool(config.DATABASE_URL)
+
+
+def _translate_qmarks_to_percent_s(sql: str) -> str:
+    """Replace SQLite '?' placeholders with psycopg '%s' outside string literals."""
+    out: list[str] = []
+    in_single = False
+    i = 0
+    n = len(sql)
+    while i < n:
+        ch = sql[i]
+        if ch == "'":
+            out.append(ch)
+            if in_single and i + 1 < n and sql[i + 1] == "'":
+                out.append("'")
+                i += 2
+                continue
+            in_single = not in_single
+        elif ch == "?" and not in_single:
+            out.append("%s")
+        else:
+            out.append(ch)
+        i += 1
+    return "".join(out)
+
+
+def _translate_ddl_for_postgres(sql: str) -> str:
+    sql = re.sub(
+        r"\bINTEGER\s+PRIMARY\s+KEY\s+AUTOINCREMENT\b",
+        "SERIAL PRIMARY KEY",
+        sql,
+        flags=re.IGNORECASE,
+    )
+    sql = re.sub(r"\bREAL\b", "DOUBLE PRECISION", sql, flags=re.IGNORECASE)
+    return sql
+
+
+class DualRow:
+    """Row wrapper matching sqlite3.Row semantics (dict(row), list(row), row[0], row['col'])."""
+
+    def __init__(self, mapping: dict[str, Any]):
+        self._keys = list(mapping.keys())
+        self._values = [mapping[k] for k in self._keys]
+        self._map = mapping
+
+    def keys(self) -> list[str]:
+        return self._keys
+
+    def get(self, key: str, default: Any = None) -> Any:
+        return self._map.get(key, default)
+
+    def __getitem__(self, key: str | int) -> Any:
+        if isinstance(key, int):
+            return self._values[key]
+        return self._map[key]
+
+    def __contains__(self, key: object) -> bool:
+        return key in self._map
+
+    def __iter__(self):
+        return iter(self._values)
+
+    def __len__(self) -> int:
+        return len(self._values)
+
+
+class _PgCursorWrapper:
+    def __init__(self, rows: list[DualRow] | None = None, lastrowid: int | None = None):
+        self._rows = rows or []
+        self._idx = 0
+        self.lastrowid = lastrowid
+
+    def fetchone(self) -> DualRow | None:
+        if self._idx >= len(self._rows):
+            return None
+        row = self._rows[self._idx]
+        self._idx += 1
+        return row
+
+    def fetchall(self) -> list[DualRow]:
+        rest = self._rows[self._idx :]
+        self._idx = len(self._rows)
+        return rest
+
+
+class _PgConnectionWrapper:
+    def __init__(self, conn):
+        self._conn = conn
+
+    def execute(self, sql: str, params: tuple | list = ()) -> _PgCursorWrapper:
+        stripped = sql.strip()
+        upper = stripped.upper()
+        if upper.startswith("PRAGMA "):
+            return _PgCursorWrapper()
+        if upper == "BEGIN IMMEDIATE":
+            self._conn.execute("BEGIN")
+            return _PgCursorWrapper()
+
+        pg_sql = _translate_qmarks_to_percent_s(stripped)
+        is_insert = upper.startswith("INSERT INTO ")
+        add_returning = is_insert and "RETURNING " not in upper and "ON CONFLICT" not in upper
+        if add_returning:
+            pg_sql = pg_sql.rstrip(";") + " RETURNING id"
+
+        cur = self._conn.execute(pg_sql, tuple(params) if params else None)
+        if add_returning:
+            fetched = cur.fetchone()
+            lid = fetched["id"] if fetched else None
+            return _PgCursorWrapper(lastrowid=lid)
+
+        if cur.description is not None:
+            raw_rows = cur.fetchall()
+            return _PgCursorWrapper(rows=[DualRow(dict(r)) for r in raw_rows])
+        return _PgCursorWrapper()
+
+    def executescript(self, script: str) -> None:
+        pg_script = _translate_ddl_for_postgres(script)
+        # Split statements safely on semicolons outside single-quoted literals
+        stmts: list[str] = []
+        buf: list[str] = []
+        in_single = False
+        i = 0
+        while i < len(pg_script):
+            ch = pg_script[i]
+            if ch == "'":
+                buf.append(ch)
+                if in_single and i + 1 < len(pg_script) and pg_script[i + 1] == "'":
+                    buf.append("'")
+                    i += 2
+                    continue
+                in_single = not in_single
+            elif ch == ";" and not in_single:
+                stmt = "".join(buf).strip()
+                if stmt:
+                    stmts.append(stmt)
+                buf = []
+            else:
+                buf.append(ch)
+            i += 1
+        tail = "".join(buf).strip()
+        if tail:
+            stmts.append(tail)
+
+        for stmt in stmts:
+            # Remove leading comment lines so pure-comment blocks are skipped
+            cleaned = "\n".join(
+                line for line in stmt.splitlines() if not line.strip().startswith("--")
+            ).strip()
+            if cleaned:
+                self._conn.execute(cleaned)
+
+    def commit(self) -> None:
+        self._conn.commit()
+
+    def rollback(self) -> None:
+        self._conn.rollback()
+
+    def close(self) -> None:
+        self._conn.close()
+
+
 @contextmanager
-def get_db() -> Iterator[sqlite3.Connection]:
-    conn = sqlite3.connect(DB_PATH, timeout=30.0, check_same_thread=False)
+def get_db() -> Iterator[Any]:
+    if use_postgres():
+        import psycopg
+        from psycopg.rows import dict_row
+
+        raw_conn = psycopg.connect(config.DATABASE_URL, row_factory=dict_row, connect_timeout=15)
+        conn = _PgConnectionWrapper(raw_conn)
+        try:
+            yield conn
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+        return
+
+    db_file = DB_PATH if DB_PATH != config.DB_PATH else config.DB_PATH
+    conn = sqlite3.connect(db_file, timeout=30.0, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     conn.execute("PRAGMA journal_mode = WAL")
@@ -28,13 +212,29 @@ def get_db() -> Iterator[sqlite3.Connection]:
 
 
 @contextmanager
-def transaction() -> Iterator[sqlite3.Connection]:
+def transaction() -> Iterator[Any]:
     with get_db() as conn:
-        conn.execute("BEGIN IMMEDIATE")
+        if not use_postgres():
+            conn.execute("BEGIN IMMEDIATE")
         yield conn
 
 
-def _ensure_column(con: sqlite3.Connection, table: str, column: str, definition: str) -> None:
+def _ensure_column(con: Any, table: str, column: str, definition: str) -> None:
+    if use_postgres():
+        rows = con.execute(
+            """
+            SELECT column_name AS name
+            FROM information_schema.columns
+            WHERE table_schema = 'public' AND table_name = ?
+            """,
+            (table,),
+        ).fetchall()
+        cols = {row["name"] for row in rows}
+        pg_def = _translate_ddl_for_postgres(definition)
+        if column not in cols:
+            con.execute(f"ALTER TABLE {table} ADD COLUMN {column} {pg_def}")
+        return
+
     cols = {row["name"] for row in con.execute(f"PRAGMA table_info({table})").fetchall()}
     if column not in cols:
         con.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
@@ -44,7 +244,6 @@ def init_db() -> None:
     with get_db() as con:
         con.executescript(
             """
-            -- Existing legacy Creator Studio tables preserved
             CREATE TABLE IF NOT EXISTS products (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 name TEXT NOT NULL,
@@ -88,7 +287,6 @@ def init_db() -> None:
                 created_at TEXT NOT NULL
             );
 
-            -- Automation Center Tables
             CREATE TABLE IF NOT EXISTS users (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 username TEXT NOT NULL UNIQUE,
@@ -242,7 +440,6 @@ def init_db() -> None:
             """
         )
 
-        # Safe column migrations for existing `products` table
         _ensure_column(con, "products", "description", "TEXT DEFAULT ''")
         _ensure_column(con, "products", "price", "REAL")
         _ensure_column(con, "products", "currency", "TEXT DEFAULT 'INR'")
@@ -257,7 +454,6 @@ def init_db() -> None:
         _ensure_column(con, "products", "created_by", "INTEGER")
         _ensure_column(con, "products", "updated_at", "TEXT DEFAULT ''")
 
-        # Seed automation_settings singleton row if missing
         existing = con.execute("SELECT id FROM automation_settings WHERE id = 1").fetchone()
         if not existing:
             con.execute(

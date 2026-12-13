@@ -272,6 +272,18 @@ class TrendoraAutomationTestCase(unittest.TestCase):
         self.assertEqual(pub_items[0]["id"], valid_pid)
         self.assertIn(f"/go/{short_code}", pub_items[0]["affiliate_url"])
 
+        # 8c. DualRow & SQL translation helpers for Postgres compatibility
+        row = database.DualRow({"id": 42, "name": "Stand"})
+        self.assertEqual(row[0], 42)
+        self.assertEqual(row["name"], "Stand")
+        self.assertEqual(dict(row), {"id": 42, "name": "Stand"})
+        self.assertEqual(list(row), [42, "Stand"])
+        self.assertEqual(
+            database._translate_qmarks_to_percent_s("SELECT * FROM products WHERE id=? AND name='?'"),
+            "SELECT * FROM products WHERE id=%s AND name='?'",
+        )
+        self.assertIn("SERIAL PRIMARY KEY", database._translate_ddl_for_postgres("id INTEGER PRIMARY KEY AUTOINCREMENT"))
+
         # 9. Legacy endpoints still work
         r_leg = self.client.post(
             "/api/content/generate",
