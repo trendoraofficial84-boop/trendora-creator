@@ -77,7 +77,7 @@
     document.documentElement.setAttribute("data-theme", theme);
 
     let csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || "";
-    let mode = {{ '"register"' if needs_setup else '"login"' }};
+    let mode = "{{ 'register' if needs_setup else 'login' }}";
     const nextUrl = new URLSearchParams(window.location.search).get("next") || "/";
 
     const errBox = document.getElementById("loginError");

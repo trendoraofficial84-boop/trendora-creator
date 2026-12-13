@@ -49,6 +49,8 @@ class TrendoraAutomationTestCase(unittest.TestCase):
         self.assertIn("/login", r_root.headers.get("Location", ""))
         r_login_page = self.client.get("/login")
         self.assertEqual(r_login_page.status_code, 200)
+        self.assertNotIn(b"&#34;", r_login_page.data)
+        self.assertIn(b'let mode = "register"', r_login_page.data)
 
         r_unauth = self.client.get("/api/automation/overview")
         self.assertEqual(r_unauth.status_code, 401)
