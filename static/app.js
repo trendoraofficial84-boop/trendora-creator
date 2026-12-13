@@ -149,6 +149,18 @@ $("#logoutBtn").addEventListener("click", async () => {
 // Automation Overview
 // ---------------------------------------------------------------------------
 
+function renderReadinessHints(r = {}) {
+  $("#aiReadinessBadge").textContent = r.gemini?.configured
+    ? `Gemini AI (${r.gemini.model})`
+    : "Local Compliance Template (Set GEMINI_API_KEY for live Gemini)";
+  $("#igReadinessNote").innerHTML = r.instagram?.configured
+    ? `Instagram OAuth configured (API ${esc(r.instagram.api_version)}). Redirect URI: <code>${esc(r.instagram.redirect_uri)}</code>`
+    : `Missing env vars for live Instagram OAuth: <code>${esc((r.instagram?.required_env || []).join(", "))}</code>. Use Test Sandbox below for testing.`;
+  $("#fbReadinessNote").innerHTML = r.facebook?.configured
+    ? `Facebook OAuth configured (API ${esc(r.facebook.api_version)}). Redirect URI: <code>${esc(r.facebook.redirect_uri)}</code>`
+    : `Missing env vars for live Facebook OAuth: <code>${esc((r.facebook?.required_env || []).join(", "))}</code>. Use Test Sandbox below for testing.`;
+}
+
 async function loadAutomationOverview() {
   const data = await api("/api/automation/overview");
   overviewCache = data;
@@ -164,7 +176,7 @@ async function loadAutomationOverview() {
   $("#headerModePill").textContent = testMode ? "● TEST MODE (SAFE)" : "● LIVE MODE";
   $("#toggleAutomationBtn").textContent = enabled ? "Pause Automation" : "Enable Automation";
   $("#toggleTestModeBtn").textContent = `Test Mode: ${testMode ? "ON" : "OFF"}`;
-  $("#workerStatusBadge").textContent = data.worker.running ? "Worker: Active" : "Worker: Standby";
+  $("#workerStatusBadge").textContent = data.worker.running ? "Worker: Active" : "Worker: Cron / Manual";
   $("#workerStatusBadge").className = `status ${data.worker.running ? "ok" : "warn"}`;
 
   $("#kpiAutoStatus").textContent = enabled ? "ON" : "OFF";
@@ -192,17 +204,7 @@ async function loadAutomationOverview() {
     })
     .join("");
 
-  // Readiness notices
-  const r = data.readiness || {};
-  $("#aiReadinessBadge").textContent = r.gemini?.configured
-    ? `Gemini AI (${r.gemini.model})`
-    : "Local Compliance Template (Set GEMINI_API_KEY for live Gemini)";
-  $("#igReadinessNote").innerHTML = r.instagram?.configured
-    ? `Instagram OAuth configured (API ${esc(r.instagram.api_version)}). Redirect URI: <code>${esc(r.instagram.redirect_uri)}</code>`
-    : `Missing env vars for live Instagram OAuth: <code>${esc((r.instagram?.required_env || []).join(", "))}</code>. Use Test Sandbox below for testing.`;
-  $("#fbReadinessNote").innerHTML = r.facebook?.configured
-    ? `Facebook OAuth configured (API ${esc(r.facebook.api_version)}). Redirect URI: <code>${esc(r.facebook.redirect_uri)}</code>`
-    : `Missing env vars for live Facebook OAuth: <code>${esc((r.facebook?.required_env || []).join(", "))}</code>. Use Test Sandbox below for testing.`;
+  renderReadinessHints(data.readiness || {});
 }
 
 $("#toggleAutomationBtn").addEventListener("click", async () => {
@@ -599,6 +601,7 @@ $("#calendarFilterDate").addEventListener("change", async (e) => {
 
 async function loadSocialAccounts() {
   const data = await api("/api/social/accounts");
+  if (data.readiness) renderReadinessHints(data.readiness);
   const rows = data.accounts || [];
   $("#socialAccountsList").innerHTML = rows.length
     ? rows
@@ -828,7 +831,7 @@ $("#scheduleForm").addEventListener("submit", async (e) => {
 // ---------------------------------------------------------------------------
 
 async function loadAllAutomationSections() {
-  await Promise.all([
+  const results = await Promise.allSettled([
     loadAutomationOverview(),
     loadAutomationProducts(),
     loadAiContent(),
@@ -836,10 +839,12 @@ async function loadAllAutomationSections() {
     loadSocialAccounts(),
     loadAnalytics(),
   ]);
+  const failed = results.find((r) => r.status === "rejected");
+  if (failed) toast(failed.reason?.message || "Some dashboard sections failed to load.");
 }
 
 async function loadAllDashboardData() {
-  await Promise.all([
+  await Promise.allSettled([
     loadAllAutomationSections(),
     loadLegacyContent(),
     loadLegacySchedules(),

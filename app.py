@@ -158,6 +158,11 @@ def auth_register():
         return jsonify(error=str(exc)), 400
     session["user_id"] = user["id"]
     session["auth_username"] = user["username"]
+    session["user_profile"] = {
+        "username": user["username"],
+        "email": user["email"],
+        "role": user["role"],
+    }
     log_activity("user_registered", user["username"])
     return jsonify(user=user, csrf_token=ensure_csrf_token(), message="Creator account created.")
 
@@ -172,6 +177,11 @@ def auth_login():
         return jsonify(error="Invalid username/email or password."), 401
     session["user_id"] = user["id"]
     session["auth_username"] = user["username"]
+    session["user_profile"] = {
+        "username": user["username"],
+        "email": user["email"],
+        "role": user["role"],
+    }
     log_activity("user_login", user["username"])
     return jsonify(user=user, csrf_token=ensure_csrf_token(), message="Signed in.")
 
@@ -183,6 +193,7 @@ def auth_logout():
     username = g.current_user["username"] if g.current_user else ""
     session.pop("user_id", None)
     session.pop("auth_username", None)
+    session.pop("user_profile", None)
     log_activity("user_logout", username)
     return jsonify(message="Signed out.", csrf_token=ensure_csrf_token())
 

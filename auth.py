@@ -105,15 +105,48 @@ def load_current_user():
             (uid,),
         ).fetchone()
     if not row:
-        # Recover signed session on ephemeral serverless instances when env-backed creator is configured
+        # Recover signed session on ephemeral serverless instances
         auth_user = session.get("auth_username")
         env_user = ensure_env_creator_account()
         if env_user and auth_user and env_user["username"].lower() == str(auth_user).lower():
             session["user_id"] = env_user["id"]
             g.current_user = env_user
             return env_user
+        profile = session.get("user_profile")
+        if profile and profile.get("username") and profile.get("email"):
+            with get_db() as con:
+                existing = con.execute(
+                    "SELECT id, username, email, role, is_active, created_at, last_login_at FROM users WHERE lower(username)=lower(?)",
+                    (profile["username"],),
+                ).fetchone()
+                if existing:
+                    session["user_id"] = existing["id"]
+                    g.current_user = dict(existing)
+                    return g.current_user
+                cur = con.execute(
+                    """
+                    INSERT INTO users (username, email, password_hash, role, is_active, created_at, last_login_at)
+                    VALUES (?, ?, ?, ?, 1, ?, ?)
+                    """,
+                    (
+                        profile["username"],
+                        profile["email"],
+                        profile.get("pw_hash", "!session-rehydrated"),
+                        profile.get("role", "creator"),
+                        now_iso(),
+                        now_iso(),
+                    ),
+                )
+                rehydrated = con.execute(
+                    "SELECT id, username, email, role, is_active, created_at, last_login_at FROM users WHERE id=?",
+                    (cur.lastrowid,),
+                ).fetchone()
+                session["user_id"] = rehydrated["id"]
+                g.current_user = dict(rehydrated)
+                return g.current_user
         session.pop("user_id", None)
         session.pop("auth_username", None)
+        session.pop("user_profile", None)
         g.current_user = None
         return None
     if not row["is_active"]:
