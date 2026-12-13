@@ -86,6 +86,16 @@ def health():
     return jsonify(status="ok", app="Trendora Creator", worker=worker_status())
 
 
+@app.get("/api/cron/process-due")
+def cron_process_due():
+    cron_secret = os.environ.get("CRON_SECRET", "").strip()
+    auth_header = request.headers.get("Authorization", "")
+    if not cron_secret or not secrets.compare_digest(auth_header, f"Bearer {cron_secret}"):
+        return jsonify(error="Unauthorized"), 401
+    res = process_due_posts()
+    return jsonify(status="ok", result=res)
+
+
 # ---------------------------------------------------------------------------
 # Authentication & Session
 # ---------------------------------------------------------------------------

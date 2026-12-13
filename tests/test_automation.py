@@ -232,6 +232,16 @@ class TrendoraAutomationTestCase(unittest.TestCase):
         self.assertGreaterEqual(analytics["facebook"]["published"], 1)
         self.assertTrue(any(c["click_count"] >= 1 for c in analytics["product_clicks"]))
 
+        # 10. Vercel Cron endpoint authorization
+        os.environ["CRON_SECRET"] = "test-cron-secret"
+        r_cron_unauth = self.client.get("/api/cron/process-due")
+        self.assertEqual(r_cron_unauth.status_code, 401)
+        r_cron_ok = self.client.get(
+            "/api/cron/process-due",
+            headers={"Authorization": "Bearer test-cron-secret"},
+        )
+        self.assertEqual(r_cron_ok.status_code, 200)
+
         # 9. Legacy endpoints still work
         r_leg = self.client.post(
             "/api/content/generate",

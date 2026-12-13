@@ -17,8 +17,13 @@ from dotenv import load_dotenv
 BASE_DIR = Path(__file__).resolve().parent
 load_dotenv(BASE_DIR / ".env")
 
-DB_PATH = BASE_DIR / "trendora.db"
-LOCAL_KEY_PATH = BASE_DIR / ".trendora.local.key"
+IS_VERCEL = bool(os.environ.get("VERCEL"))
+DB_PATH = (
+    Path(os.environ["TRENDORA_DB_PATH"])
+    if os.environ.get("TRENDORA_DB_PATH")
+    else (Path("/tmp/trendora.db") if IS_VERCEL else (BASE_DIR / "trendora.db"))
+)
+LOCAL_KEY_PATH = Path("/tmp/.trendora.local.key") if IS_VERCEL else (BASE_DIR / ".trendora.local.key")
 
 IST_TZ = ZoneInfo("Asia/Kolkata")
 DEFAULT_IST_SLOTS = ["09:00", "12:00", "15:00", "18:00", "21:00"]
@@ -79,8 +84,16 @@ def decrypt_token(cipher: str) -> str:
 
 
 def get_base_url() -> str:
-    default = "https://127.0.0.1:5000" if is_https_enabled() else "http://127.0.0.1:5000"
-    return os.environ.get("TRENDORA_BASE_URL", default).rstrip("/")
+    explicit = os.environ.get("TRENDORA_BASE_URL", "").strip()
+    if explicit:
+        return explicit.rstrip("/")
+    vercel_host = (
+        os.environ.get("VERCEL_PROJECT_PRODUCTION_URL", "").strip()
+        or os.environ.get("VERCEL_URL", "").strip()
+    )
+    if vercel_host:
+        return f"https://{vercel_host}".rstrip("/")
+    return "https://127.0.0.1:5000" if is_https_enabled() else "http://127.0.0.1:5000"
 
 
 def is_https_enabled() -> bool:

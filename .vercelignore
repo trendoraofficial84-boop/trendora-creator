@@ -1,0 +1,10 @@
+.env
+.trendora.local.key
+.certs/
+*.db
+*.db-wal
+*.db-shm
+tests/
+trendora_customer_app/
+__pycache__/
+.venv/

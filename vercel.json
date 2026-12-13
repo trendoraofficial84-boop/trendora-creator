@@ -1,0 +1,15 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "app.py": {
+      "maxDuration": 300,
+      "excludeFiles": "{tests/**,trendora_customer_app/**,.certs/**}"
+    }
+  },
+  "crons": [
+    {
+      "path": "/api/cron/process-due",
+      "schedule": "0 3 * * *"
+    }
+  ]
+}

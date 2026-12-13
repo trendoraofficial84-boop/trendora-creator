@@ -10,3 +10,4 @@ __pycache__/
 *.db-shm
 .pytest_cache/
 trendora_customer_app/
+.vercel/
