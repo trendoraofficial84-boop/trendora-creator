@@ -667,20 +667,22 @@ def api_social_disconnect(aid):
 
 
 @app.get("/api/social/facebook/connect")
-@login_required
 def api_facebook_connect():
+    if not g.current_user:
+        return redirect("/?oauth_error=Please+sign+in+on+the+dashboard+before+connecting+Facebook")
     state = secrets.token_urlsafe(24)
     session["fb_oauth_state"] = state
     try:
         url = build_facebook_oauth_url(state)
     except ValueError as exc:
-        return jsonify(error=str(exc)), 400
+        return redirect(f"/?oauth_error={str(exc)}#automation-social")
     return redirect(url)
 
 
 @app.get("/api/social/facebook/callback")
-@login_required
 def api_facebook_callback():
+    if not g.current_user:
+        return redirect("/?oauth_error=Session+expired+or+unauthenticated.+Sign+in+and+retry+OAuth")
     state = request.args.get("state", "")
     expected = session.pop("fb_oauth_state", "")
     if not state or not expected or not secrets.compare_digest(state, expected):
@@ -697,20 +699,22 @@ def api_facebook_callback():
 
 
 @app.get("/api/social/instagram/connect")
-@login_required
 def api_instagram_connect():
+    if not g.current_user:
+        return redirect("/?oauth_error=Please+sign+in+on+the+dashboard+before+connecting+Instagram")
     state = secrets.token_urlsafe(24)
     session["ig_oauth_state"] = state
     try:
         url = build_instagram_oauth_url(state)
     except ValueError as exc:
-        return jsonify(error=str(exc)), 400
+        return redirect(f"/?oauth_error={str(exc)}#automation-social")
     return redirect(url)
 
 
 @app.get("/api/social/instagram/callback")
-@login_required
 def api_instagram_callback():
+    if not g.current_user:
+        return redirect("/?oauth_error=Session+expired+or+unauthenticated.+Sign+in+and+retry+OAuth")
     state = request.args.get("state", "")
     expected = session.pop("ig_oauth_state", "")
     if not state or not expected or not secrets.compare_digest(state, expected):
